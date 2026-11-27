@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NULL // Elastic Anti-Scroll String</title>
+  
+  <!-- Google Fonts: Space Grotesk for bold kinetic display & JetBrains Mono for telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#04050a',
+            neonCyan: '#00f5d4',
+            neonMagenta: '#ff2a85',
+            neonViolet: '#8b5cf6',
+            neonAmber: '#fbbf24',
+            neonCrimson: '#ff1e42',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Strict 100vw x 100vh Zero-Scroll Lock */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden !important;
+      background-color: #04050a;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    /* Deep Void Radial Backdrop */
+    .ambient-void {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 22% 28%, rgba(139, 92, 246, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 78% 72%, rgba(0, 245, 212, 0.12) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(255, 30, 66, 0.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* Subtle Spatial Coordinate Grid */
+    .spatial-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background-size: 44px 44px;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      mask-image: radial-gradient(circle at center, black 40%, transparent 92%);
+      -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 92%);
+      pointer-events: none;
+    }
+
+    /* Tethered Kinetic Monologue Cards */
+    .tether-card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      will-change: transform, opacity;
+      background: rgba(10, 12, 22, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 18px 45px -10px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+    .tether-card:hover {
+      background: rgba(16, 20, 36, 0.88);
+      z-index: 35 !important;
+    }
+
+    .tether-card.is-focal {
+      background: rgba(14, 17, 32, 0.9);
+      z-index: 30 !important;
+    }
+
+    /* Chromatic Glitch Effect for High Tension / Final Stage */
+    @keyframes glitchJitter {
+      0% { transform: translate(0, 0) skew(0deg); }
+      20% { transform: translate(-3px, 2px) skew(-2deg); }
+      40% { transform: translate(3px, -2px) skew(2deg); }
+      60% { transform: translate(-2px, -1px) skew(1deg); }
+      80% { transform: translate(2px, 2px) skew(-1deg); }
+      100% { transform: translate(0, 0) skew(0deg); }
+    }
+
+    .glitch-active {
+      animation: glitchJitter 0.18s infinite linear;
+      text-shadow: 2px 0 #ff1e42, -2px 0 #00f5d4;
+    }
+
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden font-sans antialiased selection:bg-neonCyan selection:text-void">
+
+  <!-- Layered Backgrounds -->
+  <div class="ambient-void"></div>
+  <div class="spatial-grid"></div>
+
+  <!-- High-FPS Elastic String, Waves & Particle Canvas -->
+  <canvas id="stringCanvas" class="fixed inset-0 z-10 pointer-events-none"></canvas>
+
+  <!-- Central Focal Monologue Stage (Reacts dynamically to string tension & scroll stage) -->
+  <div id="centerStage" class="fixed inset-0 z-15 flex flex-col items-center justify-center pointer-events-none px-6 text-center">
+    <div id="stageBadge" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md mb-4 transition-all duration-300">
+      <span id="stageDot" class="w-2 h-2 rounded-full bg-neonCyan animate-pulse"></span>
+      <span id="stageIndexLabel" class="text-[11px] font-mono uppercase tracking-[0.22em] text-slate-300">TENSION 0% // IDLE</span>
+    </div>
+
+    <h1 id="focalHeadline" class="font-display font-bold text-3xl sm:text-5xl md:text-6xl tracking-tight text-white max-w-2xl leading-[1.1] transition-all duration-200 drop-shadow-[0_0_28px_rgba(0,245,212,0.18)]">
+      Do not scroll.
+    </h1>
+
+    <p id="focalSubtext" class="mt-3 text-xs sm:text-sm font-mono text-slate-400 tracking-wide max-w-md transition-colors duration-300">
+      Seriously. There is no page down there—only an elastic string.
+    </p>
+  </div>
+
+  <!-- Top Minimal Telemetry HUD -->
+  <header class="fixed top-4 left-4 right-4 z-40 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Identity Pill -->
+    <div class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#090b16]/80 border border-white/10 backdrop-blur-xl shadow-lg">
+      <div id="brandOrb" class="w-7 h-7 rounded-xl bg-gradient-to-tr from-neonViolet via-neonMagenta to-neonCyan flex items-center justify-center shadow-[0_0_15px_rgba(0,245,212,0.35)] transition-all duration-300">
+        <i class="ph-bold ph-wave-sine text-white text-base"></i>
+      </div>
+      <div>
+        <div class="text-xs font-display font-bold tracking-wider text-white">NULL // TETHER</div>
+        <div id="hudStatusText" class="text-[10px] font-mono text-neonCyan">SCROLL LOCKED: 100VH</div>
+      </div>
+    </div>
+
+    <!-- Live Tension & Loop Gauge -->
+    <div class="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-[#090b16]/80 border border-white/10 backdrop-blur-xl shadow-lg">
+      <div class="hidden sm:flex flex-col items-end">
+        <span class="text-[9px] font-mono uppercase tracking-widest text-slate-400">String Tension</span>
+        <span id="tensionPercentText" class="text-xs font-mono font-bold text-neonCyan">0%</span>
+      </div>
+      <div class="w-24 sm:w-32 h-2 rounded-full bg-white/10 overflow-hidden p-[1px]">
+        <div id="tensionBarFill" class="h-full w-0 rounded-full bg-gradient-to-r from-neonCyan via-neonViolet to-neonCrimson transition-all duration-100"></div>
+      </div>
+      <div id="loopBadge" class="hidden px-2 py-0.5 rounded-md bg-neonCrimson/20 border border-neonCrimson/50 text-[10px] font-mono font-bold text-neonCrimson">
+        LOOP x1
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating String-Tethered Monologue Nodes Layer -->
+  <main id="tetherLayer" class="fixed inset-0 z-20 overflow-hidden pointer-events-none">
+    <!-- Cards tethered to points along the elastic string are dynamically positioned here -->
+  </main>
+
+  <!-- Bottom Interactive Action Dock -->
+  <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[92vw] max-w-md pointer-events-none">
+    <div class="pointer-events-auto flex items-center justify-between gap-2 px-3 py-2 rounded-full bg-[#090b16]/85 border border-white/15 backdrop-blur-2xl shadow-[0_15px_40px_rgba(0,0,0,0.8)]">
+      <div class="flex items-center gap-2 pl-2 text-[11px] font-mono text-slate-400 truncate">
+        <i class="ph-bold ph-arrows-down-up text-neonCyan shrink-0"></i>
+        <span id="inputHintText" class="truncate">Wheel / Swipe / Arrows</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Pluck String Button -->
+        <button id="btnPluck" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-neonCyan/20 border border-white/10 hover:border-neonCyan/50 text-xs font-medium text-slate-200 hover:text-neonCyan transition-all active:scale-95">
+          <i class="ph-bold ph-waveform text-sm"></i>
+          <span>Pluck</span>
+        </button>
+
+        <!-- Reset Tension Button -->
+        <button id="btnReset" type="button" title="Reset String & Progress" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-neonCrimson/20 border border-white/10 hover:border-neonCrimson/50 text-xs font-medium text-slate-300 hover:text-neonCrimson transition-all active:scale-95">
+          <i class="ph-bold ph-arrow-counter-clockwise text-sm"></i>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * NULL // ELASTIC ANTI-SCROLL STRING ENGINE
+     * Combines a closed-loop spring-mass spline around the 100vw x 100vh viewport
+     * with scroll-driven orbital waves, whip physics, cursor plucking, and
+     * the exact escalating 6-stage anti-scroll monologue.
+     */
+    (() => {
+      'use strict';
+
+      // --- DOM Elements ---
+      const canvas = document.getElementById('stringCanvas');
+      const ctx = canvas.getContext('2d');
+      const tetherLayer = document.getElementById('tetherLayer');
+      const focalHeadline = document.getElementById('focalHeadline');
+      const focalSubtext = document.getElementById('focalSubtext');
+      const stageBadge = document.getElementById('stageBadge');
+      const stageDot = document.getElementById('stageDot');
+      const stageIndexLabel = document.getElementById('stageIndexLabel');
+      const tensionPercentText = document.getElementById('tensionPercentText');
+      const tensionBarFill = document.getElementById('tensionBarFill');
+      const loopBadge = document.getElementById('loopBadge');
+      const hudStatusText = document.getElementById('hudStatusText');
+      const brandOrb = document.getElementById('brandOrb');
+      const btnPluck = document.getElementById('btnPluck');
+      const btnReset = document.getElementById('btnReset');
+
+      // --- Viewport Dimensions ---
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // --- Exact Monologue Stages ---
+      const STAGES = [
+        {
+          threshold: 0,
+          tag: '00 // IDLE',
+          line: 'Do not scroll.',
+          sub: 'Seriously. There is no page down there—only an elastic string.',
+          accent: '#00f5d4',
+          glitch: false
+        },
+        {
+          threshold: 180,
+          tag: '01 // RESISTANCE',
+          line: 'Why are u here',
+          sub: 'You tried to scroll down. The string just bent sideways instead.',
+          accent: '#00f5d4',
+          glitch: false
+        },
+        {
+          threshold: 520,
+          tag: '02 // EMPTY VOID',
+          line: 'I have nothing to show',
+          sub: 'No articles. No footer. Just tension building in the tether.',
+          accent: '#8b5cf6',
+          glitch: false
+        },
+        {
+          threshold: 900,
+          tag: '03 // PERSISTENCE',
+          line: 'Why u keep Scrolling',
+          sub: 'Every swipe only whips the line faster around the edges.',
+          accent: '#ff2a85',
+          glitch: false
+        },
+        {
+          threshold: 1320,
+          tag: '04 // WARNING',
+          line: 'Its gonna end',
+          sub: 'Maximum elastic stretch approaching. Stop pulling.',
+          accent: '#fbbf24',
+          glitch: false
+        },
+        {
+          threshold: 1750,
+          tag: '05 // LIMIT',
+          line: 'It is',
+          sub: '...',
+          accent: '#ff1e42',
+          glitch: true
+        },
+        {
+          threshold: 2150,
+          tag: '06 // SNAP-BACK LOOP',
+          line: 'Why u still here',
+          sub: 'You hit the end and snapped right back into the loop.',
+          accent: '#ff1e42',
+          glitch: true
+        }
+      ];
+
+      // --- Simulation State ---
+      const NUM_NODES = 48; // Smooth closed spline nodes looping around the viewport
+      const state = {
+        scrollProgress: 0,      // Cumulative scroll distance
+        scrollVelocity: 0,      // Instantaneous scroll momentum driving wave along string
+        stringPhase: 0,         // Continuous phase position along the closed loop
+        currentStageIdx: 0,
+        loopCount: 0,
+        tension: 0,             // 0..1 normalized tension
+        snapFlash: 0,           // Visual flash intensity when snapping back at the end
+        nodes: [],              // Physics control points for the elastic string
+        cards: [],              // Floating typographic cards tethered to specific string nodes
+        ripples: [],            // Click & snap-back shockwaves
+        sparks: [],             // Kinetic particles emitted when string whips fast
+        pointer: {
+          x: width / 2,
+          y: height / 2,
+          px: width / 2,
+          py: height / 2,
+          vx: 0,
+          vy: 0,
+          active: false
+        },
+        touch: {
+          active: false,
+          lastY: 0,
+          lastX: 0
+        }
+      };
+
+      const rand = (min, max) => Math.random() * (max - min) + min;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+
+      // --- Resize Canvas ---
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // --- Compute Organic Closed-Loop Anchor Path Around the Viewport ---
+      // Winding figure-eight / ribbon loop that travels left, right, up, and down
+      function getLoopAnchor(u, time) {
+        // u in [0, 1) around closed string
+        const angle = u * Math.PI * 2;
+        const marginX = width < 640 ? width * 0.14 : width * 0.16;
+        const marginY = height < 640 ? height * 0.17 : height * 0.18;
+        const rx = (width * 0.5) - marginX;
+        const ry = (height * 0.5) - marginY;
+
+        // Organic harmonic ribbon lobes so the string winds playfully around screen
+        const lobeX = Math.sin(angle * 2 + time * 0.7) * (rx * 0.18) + Math.cos(angle * 3 - time * 0.5) * (rx * 0.08);
+        const lobeY = Math.cos(angle * 2 - time * 0.6) * (ry * 0.22) + Math.sin(angle * 3 + time * 0.4) * (ry * 0.09);
+
+        const x = width * 0.5 + Math.cos(angle) * rx + lobeX;
+        const y = height * 0.5 + Math.sin(angle) * ry + lobeY;
+        return { x, y };
+      }
+
+      // --- Initialize String Physics Nodes & Tethered Cards ---
+      function initStringSystem() {
+        state.nodes = [];
+        for (let i = 0; i < NUM_NODES; i++) {
+          const u = i / NUM_NODES;
+          const anchor = getLoopAnchor(u, 0);
+          state.nodes.push({
+            u,
+            x: anchor.x,
+            y: anchor.y,
+            vx: 0,
+            vy: 0,
+            ax: anchor.x,
+            ay: anchor.y
+          });
+        }
+
+        // Create 6 floating cards tethered to equidistant string indices (Stages 1..6)
+        tetherLayer.innerHTML = '';
+        state.cards = [];
+
+        const stageCards = STAGES.slice(1); // The 6 exact user phrases
+        stageCards.forEach((stg, idx) => {
+          const nodeIndex = Math.floor(((idx + 0.5) / stageCards.length) * NUM_NODES) % NUM_NODES;
+          const el = document.createElement('div');
+          el.className = 'tether-card pointer-events-auto rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 cursor-pointer select-none';
+          el.style.maxWidth = width < 640 ? '185px' : '240px';
+
+          el.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="card-tag text-[9px] font-mono uppercase tracking-widest" style="color: ${stg.accent}">${stg.tag}</span>
+              <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${stg.accent}; box-shadow: 0 0 8px ${stg.accent}"></span>
+            </div>
+            <div class="card-title font-display font-bold text-sm sm:text-base text-white leading-snug">
+              "${stg.line}"
+            </div>
+          `;
+
+          // Hover glow & string pluck interaction on card hover/tap
+          el.addEventListener('pointerenter', () => {
+            cardObj.hovered = true;
+            el.style.borderColor = stg.accent;
+            el.style.boxShadow = `0 18px 40px -10px rgba(0,0,0,0.85), 0 0 24px ${stg.accent}44`;
+            impulseNode(cardObj.nodeIndex, rand(-7, 7), rand(-7, 7));
+          });
+
+          el.addEventListener('pointerleave', () => {
+            cardObj.hovered = false;
+            el.style.borderColor = '';
+            el.style.boxShadow = '';
+          });
+
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            // Clicking a tethered card whips the string and advances to that stage
+            const targetProgress = stg.threshold + 30;
+            state.scrollVelocity += (targetProgress > state.scrollProgress ? 28 : -28);
+            state.scrollProgress = targetProgress;
+            const n = state.nodes[cardObj.nodeIndex];
+            impulseNode(cardObj.nodeIndex, rand(-16, 16), rand(-16, 16));
+            spawnRipple(n.x, n.y, stg.accent, 220);
+          });
+
+          tetherLayer.appendChild(el);
+
+          const cardObj = {
+            stageIdx: idx + 1,
+            stage: stg,
+            baseNodeIndex: nodeIndex,
+            nodeIndex,
+            el,
+            x: width / 2,
+            y: height / 2,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            vAngle: 0,
+            hovered: false,
+            unlocked: false
+          };
+
+          state.cards.push(cardObj);
+        });
+      }
+
+      // --- Apply Local Wave Impulse to String Nodes ---
+      function impulseNode(centerIdx, ix, iy, radius = 5) {
+        for (let offset = -radius; offset <= radius; offset++) {
+          const idx = (centerIdx + offset + NUM_NODES) % NUM_NODES;
+          const falloff = Math.cos((offset / (radius + 1)) * (Math.PI * 0.5));
+          state.nodes[idx].vx += ix * falloff;
+          state.nodes[idx].vy += iy * falloff;
+        }
+      }
+
+      // --- Spawn Expanding Shockwave Ripple ---
+      function spawnRipple(x, y, color = '#00f5d4', maxRadius = 240) {
+        state.ripples.push({
+          x,
+          y,
+          radius: 6,
+          maxRadius,
+          alpha: 0.85,
+          color
+        });
+      }
+
+      // --- Spawn Kinetic Sparks along Whipping String ---
+      function spawnSpark(x, y, vx, vy, color) {
+        if (state.sparks.length > 90) return;
+        state.sparks.push({
+          x,
+          y,
+          vx: vx * 0.35 + rand(-2.2, 2.2),
+          vy: vy * 0.35 + rand(-2.2, 2.2),
+          size: rand(1.4, 3.2),
+          alpha: 0.95,
+          color
+        });
+      }
+
+      // --- Core Anti-Scroll Input Processor ---
+      // Translates any vertical/horizontal scroll attempt into string momentum & wave travel
+      function applyScrollImpulse(delta) {
+        // Normalize large trackpad vs discrete mouse wheel deltas
+        const clampedDelta = clamp(delta, -140, 140);
+        state.scrollVelocity += clampedDelta * 0.24;
+        state.scrollProgress = Math.max(0, state.scrollProgress + clampedDelta * 0.65);
+
+        // Send a traveling sinusoidal whip pulse down the string
+        const pulseCenter = Math.floor(((state.stringPhase % 1 + 1) % 1) * NUM_NODES);
+        const dir = clampedDelta >= 0 ? 1 : -1;
+        const perpAngle = (pulseCenter / NUM_NODES) * Math.PI * 2;
+        const whipStrength = Math.min(18, Math.abs(clampedDelta) * 0.16) * dir;
+
+        impulseNode(
+          pulseCenter,
+          Math.cos(perpAngle) * whipStrength + rand(-3, 3),
+          Math.sin(perpAngle) * whipStrength + rand(-3, 3),
+          6
+        );
+
+        // Check if user keeps scrolling past Stage 6 ("Why u still here") -> Dramatic Elastic Snap-Back Loop!
+        const snapCeiling = 2580;
+        if (state.scrollProgress >= snapCeiling) {
+          state.loopCount += 1;
+          state.snapFlash = 1.0;
+
+          // Violent elastic recoil backwards along the string!
+          state.scrollProgress = STAGES[6].threshold - 60;
+          state.scrollVelocity = -58;
+
+          // Whip all string nodes inward/outward with elastic recoil
+          state.nodes.forEach((n, idx) => {
+            const a = (idx / NUM_NODES) * Math.PI * 2;
+            n.vx += Math.cos(a * 3) * 16;
+            n.vy += Math.sin(a * 3) * 16;
+          });
+
+          spawnRipple(width * 0.5, height * 0.5, '#ff1e42', Math.max(width, height) * 0.55);
+
+          loopBadge.classList.remove('hidden');
+          loopBadge.textContent = `LOOP x${state.loopCount}`;
+        }
+      }
+
+      // --- Update Monologue Stage & Tension HUD ---
+      function updateNarrativeState() {
+        // Determine active stage from scrollProgress
+        let newStageIdx = 0;
+        for (let i = STAGES.length - 1; i >= 0; i--) {
+          if (state.scrollProgress >= STAGES[i].threshold) {
+            newStageIdx = i;
+            break;
+          }
+        }
+
+        const stg = STAGES[newStageIdx];
+        const maxRange = 2580;
+        state.tension = clamp(state.scrollProgress / maxRange, 0, 1);
+
+        // Update Tension Gauge
+        const pct = Math.round(state.tension * 100);
+        tensionPercentText.textContent = `${pct}%`;
+        tensionPercentText.style.color = stg.accent;
+        tensionBarFill.style.width = `${pct}%`;
+
+        // Update Stage Content when stage changes
+        if (newStageIdx !== state.currentStageIdx) {
+          state.currentStageIdx = newStageIdx;
+          focalHeadline.textContent = stg.line;
+          focalSubtext.textContent = stg.sub;
+          stageIndexLabel.textContent = `${stg.tag} // ${pct}%`;
+          stageDot.style.backgroundColor = stg.accent;
+          stageBadge.style.borderColor = `${stg.accent}66`;
+
+          if (stg.glitch) {
+            focalHeadline.classList.add('glitch-active');
+            focalHeadline.style.color = '#ff1e42';
+          } else {
+            focalHeadline.classList.remove('glitch-active');
+            focalHeadline.style.color = '#ffffff';
+          }
+
+          // Pop subtle scale punch on central typography
+          focalHeadline.style.transform = 'scale(1.07)';
+          setTimeout(() => {
+            focalHeadline.style.transform = 'scale(1)';
+          }, 140);
+        } else {
+          stageIndexLabel.textContent = `${stg.tag} // ${pct}%`;
+        }
+
+        // Update each tethered card's visibility & focal highlight
+        state.cards.forEach(card => {
+          const isReached = state.scrollProgress >= card.stage.threshold - 90;
+          const isFocal = card.stageIdx === newStageIdx;
+          card.unlocked = isReached;
+
+          card.el.classList.toggle('is-focal', isFocal);
+          if (isFocal) {
+            card.el.style.borderColor = card.stage.accent;
+            card.el.style.boxShadow = `0 20px 50px -10px rgba(0,0,0,0.9), 0 0 28px ${card.stage.accent}55`;
+            if (card.stage.glitch) {
+              card.el.querySelector('.card-title').classList.add('glitch-active');
+            }
+          } else {
+            if (!card.hovered) {
+              card.el.style.borderColor = isReached ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
+              card.el.style.boxShadow = '';
+            }
+            card.el.querySelector('.card-title').classList.remove('glitch-active');
+          }
+        });
+      }
+
+      // --- Main 60FPS Physics & Canvas Render Loop ---
+      let elapsedTime = 0;
+
+      function animate() {
+        elapsedTime += 0.016;
+        ctx.clearRect(0, 0, width, height);
+
+        // Decay snap flash
+        if (state.snapFlash > 0.005) {
+          ctx.fillStyle = `rgba(255, 30, 66, ${state.snapFlash * 0.14})`;
+          ctx.fillRect(0, 0, width, height);
+          state.snapFlash *= 0.88;
+        }
+
+        // Advance phase along the closed string from scroll velocity + gentle ambient drift
+        state.stringPhase += state.scrollVelocity * 0.00042 + 0.00045;
+        state.scrollVelocity *= 0.91;
+
+        // 1. Update String Physics (Anchor Spring + Neighbor Tension + Cursor Plucking)
+        const stiffness = 0.055 + state.tension * 0.045; // Tighter spring as tension rises
+        const neighborPull = 0.24;
+        const damping = 0.86;
+
+        for (let i = 0; i < NUM_NODES; i++) {
+          const node = state.nodes[i];
+          // Shift anchor coordinate along the loop by stringPhase so the whole ribbon glides!
+          const shiftedU = ((node.u + state.stringPhase) % 1 + 1) % 1;
+          const anchor = getLoopAnchor(shiftedU, elapsedTime);
+
+          // Add dynamic transverse wave oscillation driven by scrollVelocity
+          const waveOffset = Math.sin(node.u * Math.PI * 6 - elapsedTime * 7) * (state.scrollVelocity * 1.45);
+          const normalAngle = shiftedU * Math.PI * 2;
+          node.ax = anchor.x + Math.cos(normalAngle) * waveOffset;
+          node.ay = anchor.y + Math.sin(normalAngle) * waveOffset;
+
+          // Spring force toward moving loop anchor
+          const fxAnchor = (node.ax - node.x) * stiffness;
+          const fyAnchor = (node.ay - node.y) * stiffness;
+
+          // Elastic tension forces from adjacent string nodes (closed loop)
+          const prev = state.nodes[(i - 1 + NUM_NODES) % NUM_NODES];
+          const next = state.nodes[(i + 1) % NUM_NODES];
+          const fxNeighbors = ((prev.x + next.x) * 0.5 - node.x) * neighborPull;
+          const fyNeighbors = ((prev.y + next.y) * 0.5 - node.y) * neighborPull;
+
+          node.vx += fxAnchor + fxNeighbors;
+          node.vy += fyAnchor + fyNeighbors;
+
+          // Interactive Cursor Plucking & Repulsion Field
+          if (state.pointer.active) {
+            const dx = node.x - state.pointer.x;
+            const dy = node.y - state.pointer.y;
+            const dist = Math.hypot(dx, dy);
+            const pluckRadius = 115;
+
+            if (dist < pluckRadius && dist > 0.5) {
+              const influence = Math.pow((pluckRadius - dist) / pluckRadius, 1.6);
+              // Gentle repulsion + velocity transfer when strumming across the string
+              node.vx += (dx / dist) * influence * 2.2 + state.pointer.vx * influence * 0.28;
+              node.vy += (dy / dist) * influence * 2.2 + state.pointer.vy * influence * 0.28;
+
+              if (Math.hypot(state.pointer.vx, state.pointer.vy) > 6 && Math.random() < 0.22) {
+                spawnSpark(node.x, node.y, state.pointer.vx, state.pointer.vy, '#00f5d4');
+              }
+            }
+          }
+
+          node.vx *= damping;
+          node.vy *= damping;
+          node.x += node.vx;
+          node.y += node.vy;
+
+          // Emit sparks when string nodes whip rapidly during intense scrolling
+          const nodeSpeed = Math.hypot(node.vx, node.vy);
+          if (nodeSpeed > 6.5 && Math.random() < 0.14) {
+            const activeColor = STAGES[state.currentStageIdx].accent;
+            spawnSpark(node.x, node.y, node.vx, node.vy, activeColor);
+          }
+        }
+
+        // Decay pointer velocity
+        state.pointer.vx *= 0.8;
+        state.pointer.vy *= 0.8;
+
+        // 2. Render Glowing Elastic Spline on Canvas
+        const activeStage = STAGES[state.currentStageIdx];
+        const primaryGlow = activeStage.accent;
+
+        // Helper to trace smooth closed Catmull-Rom / midpoint quadratic spline
+        function traceClosedSpline() {
+          ctx.beginPath();
+          const first = state.nodes[0];
+          const last = state.nodes[NUM_NODES - 1];
+          const startMidX = (last.x + first.x) * 0.5;
+          const startMidY = (last.y + first.y) * 0.5;
+          ctx.moveTo(startMidX, startMidY);
+
+          for (let i = 0; i < NUM_NODES; i++) {
+            const curr = state.nodes[i];
+            const next = state.nodes[(i + 1) % NUM_NODES];
+            const midX = (curr.x + next.x) * 0.5;
+            const midY = (curr.y + next.y) * 0.5;
+            ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+          }
+          ctx.closePath();
+        }
+
+        // Outer Ambient Bloom Pass
+        ctx.save();
+        traceClosedSpline();
+        ctx.strokeStyle = primaryGlow;
+        ctx.lineWidth = 7 + state.tension * 5;
+        ctx.globalAlpha = 0.16 + state.tension * 0.14;
+        ctx.shadowColor = primaryGlow;
+        ctx.shadowBlur = 24;
+        ctx.stroke();
+        ctx.restore();
+
+        // Chromatic Split Ghost Pass during high tension / glitch stages
+        if (state.tension > 0.65 || activeStage.glitch) {
+          ctx.save();
+          ctx.translate(Math.sin(elapsedTime * 35) * 3.5, Math.cos(elapsedTime * 28) * 2.5);
+          traceClosedSpline();
+          ctx.strokeStyle = '#ff1e42';
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.45;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Crisp Luminous Core String Pass
+        ctx.save();
+        traceClosedSpline();
+        const grad = ctx.createLinearGradient(0, 0, width, height);
+        grad.addColorStop(0, '#00f5d4');
+        grad.addColorStop(0.5, '#8b5cf6');
+        grad.addColorStop(1, primaryGlow);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.4 + state.tension * 1.4;
+        ctx.globalAlpha = 0.92;
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Update & Render Shockwave Ripples
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const r = state.ripples[i];
+          r.radius += (r.maxRadius - r.radius) * 0.09 + 2.5;
+          r.alpha *= 0.92;
+          if (r.alpha < 0.02) {
+            state.ripples.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = r.alpha;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // 4. Update & Render Kinetic Sparks
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const s = state.sparks[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vx *= 0.94;
+          s.vy *= 0.94;
+          s.alpha *= 0.92;
+          if (s.alpha < 0.03) {
+            state.sparks.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = s.alpha;
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 5. Update Tethered Floating Cards (Spring-attached to String Nodes)
+        const padX = 12;
+        const padTop = 68;
+        const padBottom = 74;
+
+        state.cards.forEach((card) => {
+          const anchorNode = state.nodes[card.baseNodeIndex];
+
+          // Radial outward offset so cards hang cleanly beside the string without covering the center
+          const dxCenter = anchorNode.x - width * 0.5;
+          const dyCenter = anchorNode.y - height * 0.5;
+          const distCenter = Math.max(1, Math.hypot(dxCenter, dyCenter));
+          const hangDist = width < 640 ? 18 : 28;
+
+          const targetX = anchorNode.x + (dxCenter / distCenter) * hangDist - card.el.offsetWidth * 0.5;
+          const targetY = anchorNode.y + (dyCenter / distCenter) * hangDist - card.el.offsetHeight * 0.5;
+
+          // Spring-damper physics so cards whip, swing, and overshoot around the string!
+          const springK = card.hovered ? 0.18 : 0.09;
+          const cardDamp = 0.80;
+
+          card.vx = (card.vx + (targetX - card.x) * springK) * cardDamp;
+          card.vy = (card.vy + (targetY - card.y) * springK) * cardDamp;
+          card.x += card.vx;
+          card.y += card.vy;
+
+          // Clamp softly within 100vw x 100vh bounds so cards never leave the screen
+          const maxX = Math.max(padX, width - card.el.offsetWidth - padX);
+          const maxY = Math.max(padTop, height - card.el.offsetHeight - padBottom);
+          card.x = clamp(card.x, padX, maxX);
+          card.y = clamp(card.y, padTop, maxY);
+
+          // Pendulum tilt proportional to horizontal whip velocity
+          const targetAngle = clamp(card.vx * 0.65, -14, 14);
+          card.vAngle = (card.vAngle + (targetAngle - card.angle) * 0.15) * 0.78;
+          card.angle += card.vAngle;
+
+          // Draw physical glowing tether line & bead from string node to card center
+          const cardCenterX = card.x + card.el.offsetWidth * 0.5;
+          const cardCenterY = card.y + card.el.offsetHeight * 0.5;
+
+          ctx.beginPath();
+          ctx.moveTo(anchorNode.x, anchorNode.y);
+          ctx.lineTo(cardCenterX, cardCenterY);
+          ctx.strokeStyle = card.stage.accent;
+          ctx.globalAlpha = card.unlocked ? 0.55 : 0.2;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // Glowing knot bead on the string
+          ctx.beginPath();
+          ctx.arc(anchorNode.x, anchorNode.y, card.unlocked ? 4.5 : 3, 0, Math.PI * 2);
+          ctx.fillStyle = card.stage.accent;
+          ctx.globalAlpha = card.unlocked ? 0.95 : 0.45;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Apply opacity & hardware-accelerated transform to card
+          const opacity = card.unlocked ? 1 : 0.26;
+          const scale = card.hovered ? 1.07 : (card.stageIdx === state.currentStageIdx ? 1.04 : 0.95);
+          card.el.style.opacity = opacity.toFixed(2);
+          card.el.style.transform = `translate3d(${card.x.toFixed(1)}px, ${card.y.toFixed(1)}px, 0) rotate(${card.angle.toFixed(2)}deg) scale(${scale})`;
+        });
+
+        updateNarrativeState();
+        requestAnimationFrame(animate);
+      }
+
+      // --- Event Listeners: Mouse Wheel, Touch Swipe, Keyboard, Pointer ---
+
+      // 1. Intercept Mouse Wheel / Trackpad Scroll
+      window.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const combinedDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        applyScrollImpulse(combinedDelta);
+      }, { passive: false });
+
+      // 2. Intercept Touch Swipe Gestures (Mobile / Tablet)
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          state.touch.active = true;
+          state.touch.lastY = e.touches[0].clientY;
+          state.touch.lastX = e.touches[0].clientX;
+          state.pointer.x = e.touches[0].clientX;
+          state.pointer.y = e.touches[0].clientY;
+          state.pointer.active = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!state.touch.active || e.touches.length === 0) return;
+        const ty = e.touches[0].clientY;
+        const tx = e.touches[0].clientX;
+        const dy = state.touch.lastY - ty; // Swiping up = scrolling down
+        const dx = state.touch.lastX - tx;
+
+        state.pointer.vx = tx - state.pointer.x;
+        state.pointer.vy = ty - state.pointer.y;
+        state.pointer.x = tx;
+        state.pointer.y = ty;
+
+        state.touch.lastY = ty;
+        state.touch.lastX = tx;
+
+        const dominantDelta = Math.abs(dy) >= Math.abs(dx) ? dy * 2.2 : dx * 2.2;
+        applyScrollImpulse(dominantDelta);
+      }, { passive: false });
+
+      window.addEventListener('touchend', () => {
+        state.touch.active = false;
+        state.pointer.active = false;
+      });
+
+      // 3. Intercept Keyboard Scroll Keys (Arrows, Space, PageUp/PageDown)
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowDown', 'PageDown', 'Space', ' '].includes(e.key)) {
+          e.preventDefault();
+          applyScrollImpulse(95);
+        } else if (['ArrowUp', 'PageUp'].includes(e.key)) {
+          e.preventDefault();
+          applyScrollImpulse(-95);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          applyScrollImpulse(70);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          applyScrollImpulse(-70);
+        }
+      });
+
+      // 4. Pointer Movement & Click Ripples
+      window.addEventListener('pointermove', (e) => {
+        state.pointer.vx = e.clientX - state.pointer.x;
+        state.pointer.vy = e.clientY - state.pointer.y;
+        state.pointer.x = e.clientX;
+        state.pointer.y = e.clientY;
+        state.pointer.active = true;
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button') || e.target.closest('.tether-card')) return;
+        const activeColor = STAGES[state.currentStageIdx].accent;
+        spawnRipple(e.clientX, e.clientY, activeColor, 230);
+
+        // Pluck the nearest string node to the click
+        let closestIdx = 0;
+        let minDist = Infinity;
+        state.nodes.forEach((n, idx) => {
+          const d = Math.hypot(n.x - e.clientX, n.y - e.clientY);
+          if (d < minDist) {
+            minDist = d;
+            closestIdx = idx;
+          }
+        });
+        const closest = state.nodes[closestIdx];
+        const angle = Math.atan2(closest.y - e.clientY, closest.x - e.clientX);
+        impulseNode(closestIdx, Math.cos(angle) * 18, Math.sin(angle) * 18, 6);
+      });
+
+      window.addEventListener('pointerleave', () => {
+        state.pointer.active = false;
+      });
+
+      // 5. HUD Buttons: Pluck & Reset
+      btnPluck.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const randIdx = Math.floor(Math.random() * NUM_NODES);
+        const angle = rand(0, Math.PI * 2);
+        impulseNode(randIdx, Math.cos(angle) * 24, Math.sin(angle) * 24, 7);
+        const n = state.nodes[randIdx];
+        spawnRipple(n.x, n.y, STAGES[state.currentStageIdx].accent, 250);
+        state.scrollVelocity += rand(-16, 16);
+      });
+
+      btnReset.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.scrollProgress = 0;
+        state.scrollVelocity = -22;
+        state.loopCount = 0;
+        state.currentStageIdx = -1;
+        loopBadge.classList.add('hidden');
+        spawnRipple(width * 0.5, height * 0.5, '#00f5d4', 280);
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+      });
+
+      // --- Boot ---
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        initStringSystem();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
